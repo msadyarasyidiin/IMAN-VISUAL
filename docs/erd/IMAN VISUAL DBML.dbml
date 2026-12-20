@@ -1,0 +1,195 @@
+Project IMAN_VISUAL {
+  database_type: 'MySQL'
+  Note: 'Rancangan ERD awal IMAN VISUAL untuk Laravel 13 dan MySQL. Satu fotografer, H-3 sampai H-14, pembayaran simulasi DP 30% dan pelunasan 70%. Semua tabel fitur harus dibuat melalui migration Laravel.'
+}
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  nomor_telepon varchar(30)
+  path_foto_profil varchar(255)
+  peran varchar(20) [not null, default: 'pelanggan', note: 'pelanggan atau admin']
+  email_verified_at timestamp
+  password varchar(255) [not null]
+  remember_token varchar(100)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table paket_fotografi {
+  id bigint [pk, increment]
+  nama varchar(150) [not null]
+  slug varchar(180) [not null, unique]
+  kategori varchar(50) [not null]
+  deskripsi text
+  harga decimal(12,2) [not null]
+  durasi_menit int [not null, note: 'Durasi disepakati dengan fotografer sebelum seeder dibuat']
+  path_sampul varchar(255)
+  aktif boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table portofolio {
+  id bigint [pk, increment]
+  paket_id bigint [note: 'Opsional: karya tidak harus terikat paket']
+  judul varchar(180) [not null]
+  kategori varchar(50) [not null]
+  deskripsi text
+  path_foto varchar(255) [not null]
+  unggulan boolean [not null, default: false]
+  urutan int [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table jadwal_tersedia {
+  id bigint [pk, increment]
+  mulai_pada datetime [not null]
+  selesai_pada datetime [not null]
+  tersedia boolean [not null, default: true, note: 'Waktu tersedia atau jadwal yang diblokir fotografer']
+  catatan varchar(255)
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (mulai_pada, selesai_pada)
+  }
+}
+
+Table pemesanan {
+  id bigint [pk, increment]
+  kode_pemesanan varchar(30) [not null, unique]
+  user_id bigint [not null]
+  paket_id bigint [not null]
+  jadwal_id bigint [not null]
+  mulai_pada datetime [not null]
+  selesai_pada datetime [not null]
+  lokasi varchar(255) [not null]
+  catatan_pelanggan text
+  email_akun_google varchar(255)
+  nama_paket_saat_pesan varchar(150) [not null]
+  harga_saat_pesan decimal(12,2) [not null]
+  jumlah_dp decimal(12,2) [not null]
+  jumlah_pelunasan decimal(12,2) [not null]
+  status_pemesanan varchar(30) [not null, default: 'menunggu_dp', note: 'menunggu_dp, menunggu_persetujuan, dikonfirmasi, ditolak, dibatalkan, selesai']
+  status_sesi varchar(30) [not null, default: 'belum_dimulai', note: 'belum_dimulai, berlangsung, selesai']
+  batas_bayar_dp datetime
+  batas_persetujuan datetime
+  jumlah_ubah_jadwal int [not null, default: 0]
+  mode_demo boolean [not null, default: false]
+  sesi_dimulai_pada datetime
+  sesi_selesai_pada datetime
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (mulai_pada, selesai_pada)
+    (user_id, status_pemesanan)
+  }
+}
+
+Table pembayaran {
+  id bigint [pk, increment]
+  pemesanan_id bigint [not null]
+  kode_pembayaran varchar(40) [not null, unique]
+  jenis_pembayaran varchar(20) [not null, note: 'dp atau pelunasan']
+  metode varchar(30) [not null, note: 'VA, QRIS, e-wallet (semua simulasi)']
+  jumlah decimal(12,2) [not null]
+  status varchar(20) [not null, default: 'menunggu', note: 'menunggu, berhasil, gagal, kedaluwarsa']
+  simulasi boolean [not null, default: true]
+  dibayar_pada datetime
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (pemesanan_id, jenis_pembayaran)
+  }
+}
+
+Table pengajuan_pemesanan {
+  id bigint [pk, increment]
+  pemesanan_id bigint [not null]
+  diajukan_oleh bigint [not null]
+  jenis_pengajuan varchar(20) [not null, note: 'ubah_jadwal atau pembatalan']
+  alasan text [not null]
+  usulan_mulai_pada datetime
+  usulan_selesai_pada datetime
+  status varchar(20) [not null, default: 'menunggu', note: 'menunggu, disetujui, ditolak']
+  diputuskan_oleh bigint
+  catatan_keputusan text
+  diputuskan_pada datetime
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table pengembalian_dana {
+  id bigint [pk, increment]
+  pemesanan_id bigint [not null]
+  pembayaran_id bigint [not null, note: 'Pembayaran DP asal']
+  pengajuan_id bigint
+  kode_pengembalian varchar(40) [not null, unique]
+  persentase_refund int [not null, note: '50 atau 100 persen dari DP']
+  jumlah decimal(12,2) [not null]
+  status varchar(20) [not null, default: 'menunggu', note: 'menunggu, berhasil, gagal']
+  alasan text
+  simulasi boolean [not null, default: true]
+  diproses_pada datetime
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table tautan_hasil {
+  id bigint [pk, increment]
+  pemesanan_id bigint [not null]
+  ditambahkan_oleh bigint [not null]
+  label varchar(150) [not null]
+  url varchar(2048) [not null]
+  email_penerima varchar(255)
+  dipublikasikan_pada datetime
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table notifikasi {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  pemesanan_id bigint
+  jenis varchar(50) [not null]
+  judul varchar(180) [not null]
+  pesan text [not null]
+  dibaca_pada datetime
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table riwayat_pemesanan {
+  id bigint [pk, increment]
+  pemesanan_id bigint [not null]
+  aktor_id bigint
+  jenis_aktivitas varchar(50) [not null]
+  status_sebelum varchar(30)
+  status_sesudah varchar(30)
+  deskripsi text
+  mode_demo boolean [not null, default: false]
+  created_at timestamp
+}
+
+Ref: portofolio.paket_id >? paket_fotografi.id
+Ref: pemesanan.user_id > users.id
+Ref: pemesanan.paket_id > paket_fotografi.id
+Ref: pemesanan.jadwal_id > jadwal_tersedia.id
+Ref: pembayaran.pemesanan_id > pemesanan.id
+Ref: pengajuan_pemesanan.pemesanan_id > pemesanan.id
+Ref: pengajuan_pemesanan.diajukan_oleh > users.id
+Ref: pengajuan_pemesanan.diputuskan_oleh >? users.id
+Ref: pengembalian_dana.pemesanan_id > pemesanan.id
+Ref: pengembalian_dana.pembayaran_id > pembayaran.id
+Ref: pengembalian_dana.pengajuan_id >? pengajuan_pemesanan.id
+Ref: tautan_hasil.pemesanan_id > pemesanan.id
+Ref: tautan_hasil.ditambahkan_oleh > users.id
+Ref: notifikasi.user_id > users.id
+Ref: notifikasi.pemesanan_id >? pemesanan.id
+Ref: riwayat_pemesanan.pemesanan_id > pemesanan.id
+Ref: riwayat_pemesanan.aktor_id >? users.id
